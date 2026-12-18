@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+backend/vulnmart.db
+backend/logs/
+backend/uploads/
+backend/invoices/
+frontend/node_modules/
+frontend/dist/

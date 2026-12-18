@@ -1,0 +1,832 @@
+openapi: 3.0.3
+info:
+  title: VulnMart API
+  version: 1.0.0
+  description: |
+    Published contract for the VulnMart v1 REST API.
+
+    **Training note:** VulnMart is deliberately vulnerable. This spec describes the
+    *intended* behaviour; the implementation violates it on purpose. Legacy (`/api/v0`),
+    internal (`/api/internal`) and debug endpoints are intentionally absent from this file.
+servers:
+  - url: http://127.0.0.1:5000/api/v1
+tags:
+  - name: Auth
+  - name: Users
+  - name: Wallet
+  - name: Products
+  - name: Orders
+  - name: Integrations
+  - name: Cart
+  - name: Admin
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Too many attempts }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a password reset code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password with a code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, new_password]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{4}$' }
+                new_password: { type: string, minLength: 12 }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get own profile
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Users]
+      summary: Update own profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (admin only)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Users]
+      summary: Get a user (owner or admin)
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Users]
+      summary: Delete a user (admin only)
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /users/me/avatar:
+    post:
+      tags: [Users]
+      summary: Upload avatar (PNG/JPEG, max 2 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  url: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /wallet/transfer:
+    post:
+      tags: [Wallet]
+      summary: Transfer money from own wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_user_id, amount]
+              properties:
+                to_user_id: { type: integer }
+                amount: { type: number, exclusiveMinimum: true, minimum: 0 }
+      responses:
+        '200':
+          description: Transfer complete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  from_user_id: { type: integer }
+                  to_user_id: { type: integer }
+                  amount: { type: number }
+                  new_balance: { type: number }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /products:
+    get:
+      tags: [Products]
+      summary: Search products
+      security: []
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [id, name, price], default: id }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+    post:
+      tags: [Products]
+      summary: Create product (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /products/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Products]
+      summary: Product details with reviews
+      security: []
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Product'
+                  - type: object
+                    properties:
+                      reviews:
+                        type: array
+                        items: { $ref: '#/components/schemas/Review' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Products]
+      summary: Update product (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /products/{id}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Products]
+      summary: Add a review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, comment]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 1000 }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+
+  /products/reviews/{reviewId}:
+    delete:
+      tags: [Products]
+      summary: Delete a review (author or admin)
+      parameters:
+        - name: reviewId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /products/import-image:
+    post:
+      tags: [Products]
+      summary: Fetch a product image from an allow-listed HTTPS CDN (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri, pattern: '^https://' }
+      responses:
+        '200':
+          description: Image fetched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string }
+                  content_type: { type: string }
+                  size: { type: integer }
+                  data_uri: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List own orders
+      responses:
+        '200':
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+    post:
+      tags: [Orders]
+      summary: Place an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, quantity]
+              properties:
+                product_id: { type: integer }
+                quantity: { type: integer, minimum: 1, maximum: 10 }
+                coupon: { type: string }
+                shipping_address: { type: string }
+      responses:
+        '201':
+          description: Order placed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Orders]
+      summary: Get an order (owner or admin)
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /orders/{id}/refund:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Orders]
+      summary: Refund an order once (owner)
+      responses:
+        '200':
+          description: Refunded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  amount: { type: number }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Already refunded }
+
+  /orders/{id}/shipping-quote:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Orders, Integrations]
+      summary: Get a carrier quote (owner)
+      responses:
+        '200':
+          description: Quote
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  order_id: { type: integer }
+                  provider: { type: string }
+                  quote: { $ref: '#/components/schemas/CarrierQuote' }
+
+  /invoices/download:
+    get:
+      tags: [Orders]
+      summary: Download an invoice for one of your orders
+      parameters:
+        - name: file
+          in: query
+          required: true
+          schema: { type: string, pattern: '^invoice_[0-9]+\.txt$' }
+      responses:
+        '200':
+          description: Invoice
+          content:
+            text/plain:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /coupons:
+    get:
+      tags: [Orders]
+      summary: List coupons (admin only)
+      responses:
+        '200':
+          description: Coupons
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Coupon' }
+
+  /integrations/shipping:
+    get:
+      tags: [Integrations]
+      summary: Get carrier integration (admin only)
+      responses:
+        '200':
+          description: Current provider
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShippingIntegration' }
+    put:
+      tags: [Integrations]
+      summary: Set carrier integration (admin only, allow-listed HTTPS)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShippingIntegration' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShippingIntegration' }
+
+  /cart:
+    get:
+      tags: [Cart]
+      summary: Read cart from cookie
+      security: []
+      responses:
+        '200':
+          description: Cart
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+    post:
+      tags: [Cart]
+      summary: Save cart to cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Cart' }
+      responses:
+        '200':
+          description: Saved (Set-Cookie cart=...)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+
+  /greeting-card:
+    post:
+      tags: [Cart]
+      summary: Render a gift greeting card
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipient: { type: string, maxLength: 64 }
+                message: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Rendered HTML (escaped)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  html: { type: string }
+
+  /admin/stats:
+    get:
+      tags: [Admin]
+      summary: Dashboard statistics
+      responses:
+        '200':
+          description: Stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users: { type: integer }
+                  orders: { type: integer }
+                  products: { type: integer }
+                  revenue: { type: number }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/users/export:
+    get:
+      tags: [Admin]
+      summary: Export users as CSV (no sensitive columns)
+      security:
+        - bearerAuth: []
+        - adminKey: []
+      responses:
+        '200':
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/system/ping:
+    post:
+      tags: [Admin]
+      summary: Ping a host
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host]
+              properties:
+                host: { type: string, pattern: '^[a-zA-Z0-9.-]+$' }
+      responses:
+        '200':
+          description: Ping output
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  command: { type: string }
+                  stdout: { type: string }
+                  stderr: { type: string }
+                  returncode: { type: integer }
+
+  /admin/config/import:
+    post:
+      tags: [Admin]
+      summary: Import key/value settings from YAML
+      requestBody:
+        required: true
+        content:
+          application/x-yaml:
+            schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+
+  /admin/db/reset:
+    post:
+      tags: [Admin]
+      summary: Reset database to seed data
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    adminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  responses:
+    Message:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+    Created:
+      description: Created
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              id: { type: integer }
+              message: { type: string }
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, email, password]
+      properties:
+        username: { type: string, pattern: '^[a-zA-Z0-9_]{3,32}$' }
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 12 }
+        full_name: { type: string }
+        phone: { type: string }
+        address: { type: string }
+
+    AuthResponse:
+      type: object
+      properties:
+        message: { type: string }
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [user, support, admin], readOnly: true }
+        balance: { type: number, readOnly: true }
+        full_name: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        credit_card: { type: string, description: 'Masked, e.g. **** **** **** 1111' }
+        avatar: { type: string }
+        created_at: { type: string, format: date-time }
+
+    UserUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        address: { type: string }
+        credit_card: { type: string }
+        password: { type: string, format: password, minLength: 12 }
+
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        price: { type: number }
+        stock: { type: integer }
+        image_url: { type: string }
+
+    ProductInput:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        image_url: { type: string }
+        is_hidden: { type: integer, enum: [0, 1] }
+
+    Review:
+      type: object
+      properties:
+        id: { type: integer }
+        product_id: { type: integer }
+        user_id: { type: integer, readOnly: true }
+        username: { type: string, readOnly: true }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        product_id: { type: integer }
+        product_name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unit_price: { type: number, readOnly: true }
+        total: { type: number, readOnly: true }
+        coupon: { type: string, nullable: true }
+        status: { type: string, enum: [placed, processing, shipped, delivered, refunded] }
+        shipping_address: { type: string }
+        shipping_eta: { type: string, nullable: true }
+        carrier_note: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Coupon:
+      type: object
+      properties:
+        code: { type: string }
+        discount: { type: number }
+
+    CarrierQuote:
+      type: object
+      additionalProperties: false
+      required: [carrier, cost, eta, status]
+      properties:
+        carrier: { type: string }
+        cost: { type: number }
+        eta: { type: string, maxLength: 64 }
+        status: { type: string, enum: [processing, shipped] }
+        carrier_note: { type: string, maxLength: 500 }
+
+    ShippingIntegration:
+      type: object
+      properties:
+        provider_url: { type: string, format: uri, pattern: '^https://' }
+
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              qty: { type: integer, minimum: 1 }

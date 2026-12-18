@@ -1,0 +1,30 @@
+:root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --brand:#d6336c; --ok:#2b8a3e; --err:#c92a2a; --line:#e3e6ee; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+nav { display:flex; gap:16px; align-items:center; padding:12px 24px; background:#1d2433; }
+nav a, nav .who { color:#fff; text-decoration:none; font-size:14px; }
+nav .brand { font-weight:700; font-size:18px; margin-right:12px; }
+nav .spacer { flex:1; }
+.banner { background:#fff3bf; color:#5c3c00; padding:6px 24px; font-size:12px; text-align:center; }
+main { max-width:1100px; margin:24px auto; padding:0 24px; }
+h1 { font-size:24px; margin:0 0 16px; }
+h2 { font-size:18px; margin:24px 0 12px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+.card img { width:100%; height:120px; object-fit:contain; background:#eef0f6; border-radius:6px; }
+.price { color:var(--brand); font-weight:700; }
+.muted { color:var(--muted); font-size:13px; }
+form.stack { display:flex; flex-direction:column; gap:10px; max-width:420px; }
+input, textarea, select { padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+button, .btn { background:var(--brand); color:#fff; border:0; padding:9px 14px; border-radius:6px; cursor:pointer; font:inherit; text-decoration:none; display:inline-block; }
+button.secondary { background:#495057; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.flash { padding:10px 12px; border-radius:6px; margin:10px 0; }
+.flash.ok { background:#ebfbee; color:var(--ok); }
+.flash.err { background:#fff5f5; color:var(--err); }
+table { width:100%; border-collapse:collapse; background:#fff; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:14px; }
+pre { background:#11151f; color:#d5dbe7; padding:12px; border-radius:8px; overflow:auto; font-size:12px; max-height:360px; }
+.review { border-top:1px solid var(--line); padding:10px 0; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+@media (max-width: 800px) { .two { grid-template-columns:1fr; } }
