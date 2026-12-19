@@ -1,6 +1,10 @@
 pipeline{
     agent any
 
+    options{
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
     stages{
         stage('checkout'){
             steps{
