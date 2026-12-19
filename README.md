@@ -196,4 +196,4 @@ Each vulnerable line is tagged in source with a comment such as `# [A03]` or `//
 
 ## License / disclaimer
 
-Provided for education only, without warranty. You are responsible for running it safely and only testing systems you are authorised to test.
+Provided for education only, without warranty. You are responsible for running it safely and only testing systems you are authorised to test, and the whole code base is generated using AI.
