@@ -15,5 +15,14 @@ pipeline{
                     url: 'https://github.com/gshankar333/vulnmart.git'
             }
         }
+        stage('SAST Scan'){
+            steps{
+                echo 'Running SAST Scan...'
+                sh '''
+                    docker run -rm -v "$WORKSPACE":/src -w /src semgrep/semgrep semgrep scan --config p/default 
+                    --sarif --output semgrep-results.sarif --error
+                '''
+            }
+        }
     }
 }
