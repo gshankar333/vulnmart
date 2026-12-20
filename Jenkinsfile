@@ -19,7 +19,7 @@ pipeline{
             steps{
                 echo 'Running SAST Scan...'
                 sh '''
-                    docker run -rm -v "$WORKSPACE":/src -w /src semgrep/semgrep semgrep scan --config p/default 
+                    docker run -rm -v "$WORKSPACE":/src -w /src semgrep/semgrep:latest semgrep scan --config p/default 
                     --sarif --output semgrep-results.sarif --error
                 '''
             }
