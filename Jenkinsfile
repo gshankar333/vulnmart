@@ -24,7 +24,7 @@ pipeline{
             }
             post{
                 always{
-                    echo 'publishing SAST scan results...',
+                    echo 'publishing SAST scan results...'
                     archiveArtifacts artifacts: 'semgrep-results.sarif', allowEmptyArchive: true    
                 }
             }
